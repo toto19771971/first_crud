@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h4 mb-3">Produits</h1>
+
+<!--Formulaire ajout produit -->
+<form method="post" action="/produits/add" class="row g-2 mb-3">
+
+    <div class="col-md-4">
+        <input name="nom" class="form-control" placeholder="Nom du produit">
+    </div>
+    <div class="col-md-3">
+        <input 
+    </div>
+
+
+
+
+</form>
+
+
+<!-- =============================== -->
+<!-- templates/produits.html (Vue)  -->
+<!-- =============================== -->
+{% extends "base.html" %} <!-- Hérite du template de base -->
+{% block content %}
+<h1 class="h4 mb-3">Produits</h1> <!-- Titre page, h4 = petite taille -->
+
+<!-- Formulaire ajout produit -->
+<form method="post" action="/produits/add" class="row g-2 mb-3"> <!-- g-2 = gap Bootstrap -->
+  <div class="col-md-4"> <!-- col-md-4 = 4 colonnes sur 12 en medium -->
+    <input name="nom" class="form-control" placeholder="Nom du produit"> <!-- form-control = champ stylé -->
+  </div>
+  <div class="col-md-3">
+    <input name="prix" class="form-control" placeholder="Prix" type="number" step="0.01"> <!-- step=0.01 = décimales -->
+  </div>
+  <div class="col-md-3">
+    <input name="stock" class="form-control" placeholder="Stock" type="number"> <!-- champ nombre -->
+  </div>
+  <div class="col-md-2 d-grid"> <!-- d-grid = bouton pleine largeur -->
+    <button class="btn btn-primary" type="submit">Ajouter</button> <!-- btn-primary = bleu -->
+  </div>
+</form>

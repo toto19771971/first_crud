@@ -1,0 +1,203 @@
+<!-- templates/clients.html -->
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h4 mb-3">Clients</h1>
+
+<div class="row g-2 mb-3">
+  <div class="col-md-4">
+    <input id="clientName" class="form-control" placeholder="Nom client">
+  </div>
+  <div class="col-md-4">
+    <input id="clientEmail" class="form-control" placeholder="Email client">
+  </div>
+  <div class="col-md-4 d-grid">
+    <button id="btnAddClient" class="btn btn-primary">Ajouter (API)</button>
+  </div>
+</div>
+
+<div class="row g-2 mb-2">
+  <div class="col-md-6">
+    <div class="input-group">
+      <input id="clientSearch" class="form-control" placeholder="Recherche clients">
+      <button id="btnClientSearch" class="btn btn-outline-secondary" type="button">Rechercher</button>
+    </div>
+  </div>
+</div>
+
+<div class="table-responsive bg-white p-2 rounded">
+  <table class="table table-sm table-striped align-middle mb-0">
+    <thead><tr><th>ID</th><th>Nom</th><th>Email</th><th></th></tr></thead>
+    <tbody id="clientRows"><tr><td colspan="4">Chargement…</td></tr></tbody>
+  </table>
+</div>
+<nav class="mt-2"><ul id="clientPager" class="pagination pagination-sm"></ul></nav>
+
+<div class="modal fade" id="clientModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog"><div class="modal-content">
+    <div class="modal-header">
+      <h5 class="modal-title">Détails client</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+    </div>
+    <div class="modal-body" id="clientModalBody">...</div>
+  </div></div>
+</div>
+
+
+
+
+
+<!-- =============================== -->
+<!-- JAVASCRIPT CLIENTS REORDONNE SELON DOM -->
+<!-- =============================== -->
+<script>
+// ====================================================
+// BLOC 0 — OUVERTURE / PREMIER AFFICHAGE
+// ====================================================
+const rows = document.getElementById("clientRows");
+const pager = document.getElementById("clientPager");
+
+function clientRowTpl(c) {
+  return `
+    <tr>
+      <td>${c.id}</td>
+      <td>${c.nom}</td>
+      <td>${c.email}</td>
+      <td class="text-nowrap">
+        <button class="btn btn-sm btn-outline-primary" onclick="showClient(${c.id})">Voir</button>
+        <button class="btn btn-sm btn-outline-secondary" onclick="updateClient(${c.id})">Modifier</button>
+        <button class="btn btn-sm btn-outline-danger" onclick="deleteClient(${c.id})">Supprimer</button>
+      </td>
+    </tr>
+  `;
+}
+
+function renderClientTable(items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    rows.innerHTML = '<tr><td colspan="4">Aucun client</td></tr>';
+    return;
+  }
+  rows.innerHTML = items.map(clientRowTpl).join("");
+}
+
+function renderClientPager(page, pages) {
+  let html = "";
+  for (let i=1; i<=pages; i++) {
+    html += `<li class="page-item ${i===page?'active':''}">
+      <a class="page-link" href="#" onclick="gotoClientPage(${i});return false;">${i}</a>
+    </li>`;
+  }
+  pager.innerHTML = html;
+}
+
+async function gotoClientPage(n) {
+  const data = await apiGet("/api/clients?page=" + n);
+  renderClientTable(data.items);
+  renderClientPager(data.page, data.pages);
+}
+
+// ====================================================
+// BLOC 1 — AJOUT CLIENT
+// ====================================================
+async function addClient() {
+  const nom = document.getElementById("clientName").value.trim();
+  const email = document.getElementById("clientEmail").value.trim();
+  if (!nom || !email) { flashMessage("Nom et email requis", "warning"); return; }
+  const res = await apiPost("/api/clients", { nom, email });
+  flashMessage(res.message || "Client ajouté");
+  document.getElementById("clientName").value = "";
+  document.getElementById("clientEmail").value = "";
+  await gotoClientPage(1);
+}
+
+// ====================================================
+// BLOC 2 — RECHERCHE CLIENT
+// ====================================================
+async function searchClient() {
+  const q = document.getElementById("clientSearch").value.trim();
+  if (!q) { await gotoClientPage(1); return; }
+  const data = await apiGet("/api/clients/search?term=" + encodeURIComponent(q));
+  renderClientTable(data.items);
+  renderClientPager(data.page, data.pages);
+}
+
+// ====================================================
+// BLOC 3 — TABLEAU CLIENTS (déjà couvert par BLOC 0)
+// ====================================================
+// (fonctions: clientRowTpl, renderClientTable, renderClientPager, gotoClientPage)
+
+// ====================================================
+// BLOC 4 — MODALE VOIR
+// ====================================================
+async function showClient(id) {
+  const data = await apiGet("/api/clients/" + id);
+  const c = data.item;
+  document.getElementById("clientModalBody").innerHTML = `
+    <div><strong>${c.nom}</strong></div>
+    <div>${c.email}</div>
+    <div>ID: ${c.id}</div>
+  `;
+  new bootstrap.Modal(document.getElementById("clientModal")).show();
+}
+
+// ====================================================
+// BLOC 5 — MISE À JOUR
+// ====================================================
+async function updateClient(id) {
+  const nom = prompt("Nouveau nom");
+  const email = prompt("Nouvel email");
+  if (!nom || !email) { return; }
+  const res = await apiPost("/api/clients/update/" + id, { nom, email });
+  flashMessage(res.message || "Client mis à jour");
+  await gotoClientPage(1);
+}
+
+// ====================================================
+// BLOC 6 — SUPPRESSION
+// ====================================================
+async function deleteClient(id) {
+  if (!confirm("Supprimer ce client ?")) return;
+  const res = await apiPost("/api/clients/delete/" + id, {});
+  flashMessage(res.message || "Client supprimé");
+  await gotoClientPage(1);
+}
+
+// ====================================================
+// BLOC 7 — PAGINATION (déjà couvert par BLOC 0)
+// ====================================================
+// (fonctions: renderClientPager, gotoClientPage)
+
+// ====================================================
+// BLOC 8 — HELPERS COMMUNS
+// ====================================================
+function flashMessage(msg, type) {
+  const area = document.getElementById("flashArea");
+  const div = document.createElement("div");
+  div.className = "alert alert-" + (type || "info") + " alert-dismissible fade show";
+  div.role = "alert";
+  div.innerHTML = msg + '<button type="button" class="btn-close" data-bs-dismiss="alert"></button>';
+  area.appendChild(div);
+  setTimeout(() => { try { new bootstrap.Alert(div).close(); } catch(e){} }, 3000);
+}
+
+async function apiGet(url) {
+  const r = await fetch(url, { headers: { "Accept": "application/json" } });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return await r.json();
+}
+
+async function apiPost(url, payload) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "application/json" }, body: JSON.stringify(payload || {}) });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.message || ("HTTP " + r.status));
+  return data;
+}
+
+// ====================================================
+// INIT — LIENS EVENEMENTS + PREMIER CHARGEMENT
+// ====================================================
+document.getElementById("btnAddClient").addEventListener("click", addClient);
+document.getElementById("btnClientSearch").addEventListener("click", searchClient);
+gotoClientPage(1);
+</script>
+
+{% endblock %}

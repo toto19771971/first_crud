@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h4 mb-3">Commandes</h1>
+
+<!-- Formulaire création commande -->
+<form method="post" action="/commandes/add" class="row g-2 mb-3">
+  <div class="col-md-3">
+    <select name="client_id" class="form-select">
+      {% for c in clients %}
+      <option value="{{c.id}}">{{c.nom}}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3">
+    <input name="ref" class="form-control" placeholder="Référence">
+  </div>
+  <div class="col-md-3">
+    <input name="total" class="form-control" placeholder="Total" type="number" step="0.01">
+  </div>
+  <div class="col-md-3 d-grid">
+    <button class="btn btn-primary" type="submit">Ajouter</button>
+  </div>
+</form>
+
+<!-- Liste commandes -->
+<div class="table-responsive bg-white p-2 rounded">
+  <table class="table table-sm table-striped align-middle mb-0">
+    <thead><tr><th>ID</th><th>Réf</th><th>Client</th><th>Total</th><th></th></tr></thead>
+    <tbody id="orderRows">
+      {% for o in items %}
+      <tr>
+        <td>{{ o.id }}</td>
+        <td>{{ o.ref }}</td>
+        <td>
+          {% set c = None %}
+          {% for cc in clients %}
+            {% if cc.id == o.client_id %}{% set c = cc %}{% endif %}
+          {% endfor %}
+          {{ c.nom if c else "?" }}
+        </td>
+        <td>{{ '%.2f'|format(o.total) }}</td>
+        <td class="text-nowrap">
+          <button class="btn btn-sm btn-outline-primary" onclick="showOrder('{{ o.id }}')">Voir</button>
+          <form method="post" action="/commandes/delete/{{o.id}}" style="display:inline-block;margin-left:.25rem">
+            <button class="btn btn-sm btn-outline-danger" type="submit">Supprimer</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination -->
+<nav class="mt-2">
+  <ul class="pagination pagination-sm">
+    {% for i in range(1, pages+1) %}
+    <li class="page-item {% if i==page %}active{% endif %}">
+      <a class="page-link" href="/commandes?page={{i}}">{{ i }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</nav>
+
+<!-- Modal détails commande -->
+<div class="modal fade" id="orderModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg"><div class="modal-content">
+    <div class="modal-header">
+      <h5 class="modal-title">Détails commande</h5>
+      <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+    </div>
+    <div class="modal-body" id="orderModalBody">...</div>
+    <div class="modal-footer d-flex flex-wrap gap-2">
+      <!-- Lier au client -->
+      <select id="linkClient" class="form-select w-auto">
+        {% for c in clients %}
+        <option value="{{c.id}}">{{c.nom}}</option>
+        {% endfor %}
+      </select>
+      <button id="btnLink" class="btn btn-outline-secondary" type="button">Lier au client</button>
+
+      <!-- Ajouter produit -->
+      <select id="prodSelect" class="form-select w-auto">
+        {% for p in produits %}
+        <option value="{{p.id}}">{{p.nom}}</option>
+        {% endfor %}
+      </select>
+      <input id="prodQty" type="number" min="1" value="1" class="form-control w-auto" style="max-width:90px">
+      <button id="btnAddProd" class="btn btn-outline-primary" type="button">Ajouter produit</button>
+    </div>
+  </div></div>
+</div>
+
+<script>
+async function apiGet(url) {
+  const r = await fetch(url, { headers: { "Accept": "application/json" } });
+  return await r.json();
+}
+async function apiPost(url, payload) {
+  const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload || {}) });
+  return await r.json();
+}
+
+let currentOrderId = null;
+
+async function showOrder(id) {
+  id = parseInt(id);   // convertir en entier
+  currentOrderId = id;
+  try {
+    const data = await apiGet("/api/commandes/" + id);
+    if (!data.ok) {
+      document.getElementById("orderModalBody").innerHTML = "Commande introuvable";
+      return;
+    }
+    const it = data.item;
+    let html = `<div><strong>${it.ref}</strong></div>
+                <div>Client: ${it.client || it.client_id}</div>
+                <div>Total: ${it.total}</div>
+                <div>ID: ${it.id}</div>`;
+    if (it.produits && it.produits.length > 0) {
+      html += "<h6 class='mt-2'>Produits</h6><ul>";
+      for (const p of it.produits) {
+        html += `<li>${p.nom} (x${p.quantite}) - ${p.prix} €</li>`;
+      }
+      html += "</ul>";
+    }
+    document.getElementById("orderModalBody").innerHTML = html;
+    new bootstrap.Modal(document.getElementById("orderModal")).show();
+  } catch (e) {
+    document.getElementById("orderModalBody").innerHTML = "Erreur de chargement";
+  }
+}
+
+document.getElementById("btnLink").addEventListener("click", async () => {
+  const cid = parseInt(document.getElementById("linkClient").value);
+  if (!currentOrderId || !cid) return;
+  await apiPost("/api/commandes/link", { order_id: currentOrderId, client_id: cid });
+  alert("Commande liée au client !");
+});
+
+document.getElementById("btnAddProd").addEventListener("click", async () => {
+  const pid = parseInt(document.getElementById("prodSelect").value);
+  const qte = parseInt(document.getElementById("prodQty").value);
+  if (!currentOrderId || !pid || qte < 1) return;
+  await apiPost("/api/commandes/add_product", { commande_id: currentOrderId, produit_id: pid, quantite: qte });
+  alert("Produit ajouté !");
+  showOrder(currentOrderId); // recharger détails
+});
+</script>
+{% endblock %}

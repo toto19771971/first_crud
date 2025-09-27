@@ -1,0 +1,125 @@
+<!-- =============================== -->
+<!-- templates/dashboard.html        -->
+<!-- =============================== -->
+{% extends "base.html" %}
+{% block content %}
+<h1 class="h4 mb-3">Dashboard</h1>
+
+<!-- Résumé en haut -->
+<div id="summary" class="alert alert-info small">Chargement…</div>
+
+<!-- Stats principales -->
+<div class="row g-3 mb-3">
+  <div class="col-md-3"><div class="card p-2"><div class="fw-bold">Produits</div><div id="nbProduits">0</div></div></div>
+  <div class="col-md-3"><div class="card p-2"><div class="fw-bold">Clients</div><div id="nbClients">0</div></div></div>
+  <div class="col-md-3"><div class="card p-2"><div class="fw-bold">Commandes</div><div id="nbCommandes">0</div></div></div>
+  <div class="col-md-3"><div class="card p-2"><div class="fw-bold">CA Total</div><div id="caTotal">0</div></div></div>
+</div>
+
+<!-- Graphiques -->
+<div class="row g-3 mb-3">
+  <div class="col-md-8">
+    <canvas id="salesChart" height="150"></canvas>
+  </div>
+  <div class="col-md-4">
+    <canvas id="topProductsChart" height="150"></canvas>
+  </div>
+</div>
+
+<!-- Tableau commandes -->
+<div class="table-responsive bg-white p-2 rounded">
+  <table class="table table-sm table-striped align-middle mb-0">
+    <thead><tr><th>ID</th><th>Réf</th><th>Client</th><th>Total</th></tr></thead>
+    <tbody id="ordersRows"><tr><td colspan="4">Chargement…</td></tr></tbody>
+  </table>
+</div>
+
+<!-- Bouton export -->
+<div class="mt-3">
+  <a href="/dashboard/export" class="btn btn-outline-secondary">Télécharger le rapport CSV</a>
+</div>
+
+<!-- =============================== -->
+<!-- JAVASCRIPT                      -->
+<!-- =============================== -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// ===== BLOC 0 — HELPERS =====
+async function apiGet(url) {
+  const r = await fetch(url, { headers: { "Accept": "application/json" } });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return await r.json();
+}
+
+// ===== BLOC 1 — RÉSUMÉ (div#summary) =====
+async function loadSummary() {
+  const data = await apiGet("/api/dashboard/summary");
+  document.getElementById("summary").textContent = data.summary;
+}
+
+// ===== BLOC 2 — STATS (nbProduits, nbClients, nbCommandes, caTotal) =====
+async function loadStats() {
+  const data = await apiGet("/api/dashboard/stats");
+  document.getElementById("nbProduits").textContent = data.nb_produits;
+  document.getElementById("nbClients").textContent = data.nb_clients;
+  document.getElementById("nbCommandes").textContent = data.nb_commandes;
+  document.getElementById("caTotal").textContent = data.ca_total;
+}
+
+// ===== BLOC 3 — GRAPHIQUES (salesChart, topProductsChart) =====
+async function loadCharts() {
+  const data = await apiGet("/api/dashboard/charts");
+
+  new Chart(document.getElementById("salesChart"), {
+    type: "line",
+    data: {
+      labels: data.months,
+      datasets: [{
+        label: "Ventes mensuelles",
+        data: data.sales,
+        borderColor: "blue",
+        fill: false
+      }]
+    }
+  });
+
+  new Chart(document.getElementById("topProductsChart"), {
+    type: "bar",
+    data: {
+      labels: data.top_products.map(function(p){ return p.label; }),
+      datasets: [{
+        label: "CA par produit",
+        data: data.top_products.map(function(p){ return p.value; }),
+        backgroundColor: "orange"
+      }]
+    }
+  });
+}
+
+// ===== BLOC 4 — TABLEAU COMMANDES (tbody#ordersRows) =====
+async function loadTable() {
+  const data = await apiGet("/api/dashboard");
+  const rows = data.items.map(r => {
+    return `<tr>
+              <td>${r.id}</td>
+              <td>${r.ref}</td>
+              <td>${r.client}</td>
+              <td>${r.total}</td>
+            </tr>`;
+  }).join("");
+  document.getElementById("ordersRows").innerHTML = rows;
+}
+
+// ===== INIT (ordre = résumé -> stats -> charts -> table) =====
+(async function init() {
+  try {
+    await loadSummary();
+    await loadStats();
+    await loadCharts();
+    await loadTable();
+  } catch (e) {
+    console.error(e);
+  }
+})();
+</script>
+{% endblock %}
